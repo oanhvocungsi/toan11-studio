@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import {
   Circle,
+  Box,
   Rotate3D,
   Minus,
   Plus,
@@ -62,6 +63,7 @@ import {
 } from '../geometry/sketchView';
 import { renderSketch, type RenderOptions } from '../geometry/renderSketch';
 import { RatioPicker, SegmentActions } from './SegmentActions';
+import { SpatialBoard3D } from './SpatialBoard3D';
 
 const modes = [
   ['draw', 'Vẽ tay', Pencil, 'Vẽ một nét hoặc hình khép kín'],
@@ -99,6 +101,8 @@ export function SketchPad2D({ theme, color, active, annotating, deactivate }: Pr
   const [past, setPast] = useState<Shape[][]>([]);
   const [future, setFuture] = useState<Shape[][]>([]);
   const [mode, setMode] = useState<Mode>('draw');
+  const [studio3D, setStudio3D] = useState(false);
+  const [import3DTrigger, setImport3DTrigger] = useState(0);
   const [view, setView] = useState<View>();
   const [plane, setPlane] = useState(0);
   const level = view ? plane : 0;
@@ -167,8 +171,8 @@ export function SketchPad2D({ theme, color, active, annotating, deactivate }: Pr
     target,
   };
   useLayoutEffect(() => {
-    const canvas = canvasRef.current!;
-    if (!active) return;
+    const canvas = canvasRef.current;
+    if (!active || studio3D || !canvas) return;
     const draw = () => renderSketch(canvas, renderOptions);
     draw();
     const observer = new ResizeObserver(draw);
@@ -176,6 +180,7 @@ export function SketchPad2D({ theme, color, active, annotating, deactivate }: Pr
     return () => observer.disconnect();
   }, [
     active,
+    studio3D,
     scene,
     view,
     level,
@@ -209,8 +214,8 @@ export function SketchPad2D({ theme, color, active, annotating, deactivate }: Pr
     setMode(next);
   }
   function frame(list = shapes) {
-    const canvas = canvasRef.current!;
-    return framing(list, canvas.clientWidth, canvas.clientHeight);
+    const canvas = canvasRef.current;
+    return framing(list, canvas?.clientWidth ?? 600, canvas?.clientHeight ?? 420);
   }
   function toggleSpace() {
     if (view) {
@@ -562,7 +567,8 @@ export function SketchPad2D({ theme, color, active, annotating, deactivate }: Pr
     else add(final);
   }
   function exportCanvas() {
-    const el = canvasRef.current!;
+    const el = canvasRef.current;
+    if (!el) return;
     renderSketch(el, {
       ...renderOptions,
       selected: undefined,
@@ -572,6 +578,20 @@ export function SketchPad2D({ theme, color, active, annotating, deactivate }: Pr
     });
     download(el.toDataURL(), 'bang.png');
     renderSketch(el, renderOptions);
+  }
+
+  if (studio3D) {
+    return (
+      <section aria-label="Bảng vẽ 3D thật" className="sketch-board">
+        <SpatialBoard3D
+          theme={theme}
+          color={color}
+          shapes2D={shapes}
+          onSwitch2D={() => setStudio3D(false)}
+          importTrigger={import3DTrigger}
+        />
+      </section>
+    );
   }
 
   return (
@@ -598,6 +618,17 @@ export function SketchPad2D({ theme, color, active, annotating, deactivate }: Pr
           >
             <Rotate3D />
             {view ? 'Về 2D' : 'Xoay 3D'}
+          </button>
+          <button
+            className="space-toggle"
+            title="Mở Bảng vẽ 3D thật (tạo khối từ đáy 2D, mặt phẳng, giao tuyến, thước đo, thiết diện)"
+            onClick={() => {
+              if (shapes.length > 0) setImport3DTrigger((n) => n + 1);
+              setStudio3D(true);
+            }}
+          >
+            <Box />
+            3D Thật
           </button>
         </div>
         <div>

@@ -9,9 +9,42 @@ interface TrigStudioProps {
 }
 
 const QUICK_ANGLES = [0, 30, 45, 60, 90, 120, 135, 150, 180, 210, 225, 240, 270, 300, 315, 330];
+const BUTTON_ANGLES = [0, 30, 45, 60, 90, 120, 135, 150, 180, 210, 225, 240, 270, 300, 315, 330, 360];
+
+function parseRadianInputToDeg(raw: string): number | null {
+  const s = raw
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, '')
+    .replace(/,/g, '.')
+    .replace(/−/g, '-')
+    .replace(/pi/g, 'π');
+  if (!s) return null;
+  if (s === '0') return 0;
+
+  // Dạng hệ số * π / mẫu: vd π/4, -3π/4, 2π, 5π/6
+  const m = s.match(/^([+-]?)(\d*(?:\.\d+)?)π(?:\/(\d+(?:\.\d+)?))?$/);
+  if (m) {
+    const sign = m[1] === '-' ? -1 : 1;
+    const num = m[2] === '' ? 1 : Number(m[2]);
+    const den = m[3] ? Number(m[3]) : 1;
+    if (!Number.isFinite(num) || !Number.isFinite(den) || den === 0) return null;
+    const deg = sign * (num / den) * 180;
+    return ((Math.round(deg) % 360) + 360) % 360;
+  }
+
+  // Số thực radian thuần túy
+  if (/^[+-]?\d+(?:\.\d+)?$/.test(s)) {
+    const deg = (Number(s) * 180) / Math.PI;
+    return ((Math.round(deg) % 360) + 360) % 360;
+  }
+  return null;
+}
 
 export const TrigStudio: React.FC<TrigStudioProps> = ({ theme }) => {
   const [angleDeg, setAngleDeg] = useState<number>(60);
+  const [radText, setRadText] = useState<string>('π/3');
+  const [radError, setRadError] = useState<boolean>(false);
   const [eqMode, setEqMode] = useState<'none' | 'sin' | 'cos' | 'tan' | 'cot'>('none');
   const [eqVal, setEqVal] = useState<number>(0.5);
   const [waveFunc, setWaveFunc] = useState<'sin' | 'cos' | 'tan'>('sin');
@@ -24,10 +57,17 @@ export const TrigStudio: React.FC<TrigStudioProps> = ({ theme }) => {
     [eqMode, eqVal]
   );
 
+  function selectDegree(deg: number) {
+    setAngleDeg(deg);
+    setRadText(getExactTrigDisplay(deg).radLabel);
+    setRadError(false);
+  }
+
   const isDark = theme === 'chalkboard';
-  const cx = 190;
-  const cy = 190;
-  const R = 128;
+  const vb = 440;
+  const cx = vb / 2;
+  const cy = vb / 2;
+  const R = 122;
 
   const rad = (angleDeg * Math.PI) / 180;
   const px = cx + R * Math.cos(rad);
@@ -72,8 +112,8 @@ export const TrigStudio: React.FC<TrigStudioProps> = ({ theme }) => {
   function handleCirclePointer(e: React.PointerEvent<SVGSVGElement>) {
     if (e.buttons !== 1 && e.type === 'pointermove') return;
     const rect = e.currentTarget.getBoundingClientRect();
-    const x = ((e.clientX - rect.left) / rect.width) * 380 - cx;
-    const y = cy - ((e.clientY - rect.top) / rect.height) * 380;
+    const x = ((e.clientX - rect.left) / rect.width) * vb - cx;
+    const y = cy - ((e.clientY - rect.top) / rect.height) * vb;
     let deg = Math.round((Math.atan2(y, x) * 180) / Math.PI);
     if (deg < 0) deg += 360;
     // Bắt dính góc đặc biệt trong biên độ ±3°
@@ -83,7 +123,7 @@ export const TrigStudio: React.FC<TrigStudioProps> = ({ theme }) => {
         break;
       }
     }
-    setAngleDeg(deg);
+    selectDegree(deg);
   }
 
   return (
@@ -102,63 +142,118 @@ export const TrigStudio: React.FC<TrigStudioProps> = ({ theme }) => {
           </div>
 
           <svg
-            viewBox="0 0 380 380"
-            className="w-full max-w-[390px] select-none cursor-pointer touch-none"
+            viewBox={`0 0 ${vb} ${vb}`}
+            className="w-full max-w-[440px] select-none cursor-pointer touch-none"
             onPointerDown={handleCirclePointer}
             onPointerMove={handleCirclePointer}
           >
             {/* Lưới & Trục cos (ngang), sin (dọc) */}
             <line
-              x1="18"
+              x1="34"
               y1={cy}
-              x2="362"
+              x2={vb - 34}
               y2={cy}
               stroke={isDark ? '#475569' : '#94a3b8'}
               strokeWidth="1.4"
             />
             <line
               x1={cx}
-              y1="362"
+              y1={vb - 34}
               x2={cx}
-              y2="18"
+              y2="34"
               stroke={isDark ? '#475569' : '#94a3b8'}
               strokeWidth="1.4"
             />
-            <text x="348" y={cy - 8} fill="#38bdf8" fontSize="12" fontWeight="700">
+            <text x={vb - 30} y={cy - 7} fill="#38bdf8" fontSize="11.5" fontWeight="700">
               cos
             </text>
-            <text x={cx + 8} y="28" fill="#fb7185" fontSize="12" fontWeight="700">
+            <text x={cx + 7} y="27" fill="#fb7185" fontSize="11.5" fontWeight="700">
               sin
             </text>
 
             {/* Trục tan (x = 1) và trục cot (y = 1) */}
             <line
               x1={cx + R}
-              y1="24"
+              y1="42"
               x2={cx + R}
-              y2="356"
+              y2={vb - 42}
               stroke="#34d399"
               strokeWidth="1"
               strokeDasharray="4 4"
               opacity="0.55"
             />
-            <text x={cx + R + 5} y="34" fill="#34d399" fontSize="11" fontWeight="700">
+            <text x={cx + R + 5} y="48" fill="#34d399" fontSize="10.5" fontWeight="700">
               tan
             </text>
 
             <line
-              x1="24"
+              x1="42"
               y1={cy - R}
-              x2="356"
+              x2={vb - 42}
               y2={cy - R}
               stroke="#facc15"
               strokeWidth="1"
               strokeDasharray="4 4"
               opacity="0.55"
             />
-            <text x="30" y={cy - R - 6} fill="#facc15" fontSize="11" fontWeight="700">
+            <text x="46" y={cy - R - 6} fill="#facc15" fontSize="10.5" fontWeight="700">
               cot
             </text>
+
+            {/* Vạch chia & nhãn song song Độ + số phần π ngay trên đường tròn */}
+            {QUICK_ANGLES.map((deg) => {
+              const a = (deg * Math.PI) / 180;
+              const isAxis = deg % 90 === 0;
+              const isCurrent = ((angleDeg % 360) + 360) % 360 === deg;
+              const tx1 = cx + (R - 4) * Math.cos(a);
+              const ty1 = cy - (R - 4) * Math.sin(a);
+              const tx2 = cx + (R + 4) * Math.cos(a);
+              const ty2 = cy - (R + 4) * Math.sin(a);
+              const labelDist = isAxis ? R + 28 : R + 26;
+              const lx = cx + labelDist * Math.cos(a) + (deg === 90 ? -18 : deg === 270 ? -16 : deg === 0 ? 6 : deg === 180 ? -6 : 0);
+              const ly = cy - labelDist * Math.sin(a) + (deg === 0 ? 18 : deg === 180 ? 18 : deg === 90 ? 6 : deg === 270 ? 2 : 0);
+              const radStr = getExactTrigDisplay(deg).radLabel;
+              return (
+                <g
+                  key={`tick-${deg}`}
+                  onPointerDown={(e) => {
+                    e.stopPropagation();
+                    selectDegree(deg);
+                  }}
+                  className="cursor-pointer"
+                >
+                  <line
+                    x1={tx1}
+                    y1={ty1}
+                    x2={tx2}
+                    y2={ty2}
+                    stroke={isCurrent ? '#f43f5e' : isDark ? '#94a3b8' : '#64748b'}
+                    strokeWidth={isCurrent ? 2.4 : 1.3}
+                  />
+                  <circle cx={cx + R * Math.cos(a)} cy={cy - R * Math.sin(a)} r={isCurrent ? 4 : 2} fill={isCurrent ? '#f43f5e' : isDark ? '#94a3b8' : '#64748b'} />
+                  <text
+                    x={lx}
+                    y={ly - 4}
+                    textAnchor="middle"
+                    fontSize={isCurrent ? '10.5' : '9.5'}
+                    fontWeight={isCurrent ? '800' : '600'}
+                    fill={isCurrent ? '#f43f5e' : isDark ? '#e2e8f0' : '#0f172a'}
+                  >
+                    {deg}°
+                  </text>
+                  <text
+                    x={lx}
+                    y={ly + 7}
+                    textAnchor="middle"
+                    fontSize={isCurrent ? '10' : '9'}
+                    fontWeight={isCurrent ? '700' : '600'}
+                    fill={isCurrent ? '#0284c7' : isDark ? '#38bdf8' : '#2563eb'}
+                  >
+                    {radStr}
+                  </text>
+                </g>
+              );
+            })}
 
             {/* Đường tròn đơn vị */}
             <circle
@@ -273,33 +368,83 @@ export const TrigStudio: React.FC<TrigStudioProps> = ({ theme }) => {
             </text>
           </svg>
 
-          {/* Thanh trượt góc + nút góc đặc biệt */}
-          <div className="w-full space-y-2 mt-1">
+          {/* Ô quy đổi trực tiếp Độ ↔ Radian (π) + Thanh trượt + Nút góc đặc biệt */}
+          <div className="w-full space-y-2.5 mt-2">
+            <div className="grid grid-cols-2 gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2 text-xs">
+              <label className="flex flex-col gap-1">
+                <span className="font-semibold text-[var(--text-secondary)]">Góc theo độ (°)</span>
+                <div className="flex items-center gap-1">
+                  <input
+                    type="number"
+                    min={-720}
+                    max={720}
+                    value={angleDeg}
+                    onChange={(e) => {
+                      const v = Number(e.target.value);
+                      if (Number.isFinite(v)) {
+                        selectDegree(v);
+                      }
+                    }}
+                    className="w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-2.5 py-1 font-mono text-sm font-bold text-[var(--text-primary)]"
+                  />
+                  <span className="font-bold text-[var(--text-secondary)]">°</span>
+                </div>
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="font-semibold text-[var(--text-secondary)]">Theo π (vd: pi/4, 3π/4)</span>
+                <input
+                  type="text"
+                  value={radText}
+                  onChange={(e) => {
+                    const raw = e.target.value;
+                    setRadText(raw);
+                    const parsed = parseRadianInputToDeg(raw);
+                    if (parsed !== null) {
+                      setAngleDeg(parsed);
+                      setRadError(false);
+                    } else {
+                      setRadError(raw.trim() !== '');
+                    }
+                  }}
+                  placeholder="vd: pi/4"
+                  className={`w-full rounded-md border bg-[var(--bg-panel)] px-2.5 py-1 font-mono text-sm font-bold text-[var(--text-primary)] ${
+                    radError ? 'border-rose-500' : 'border-[var(--border-subtle)]'
+                  }`}
+                />
+              </label>
+            </div>
+
             <input
               type="range"
               min={0}
               aria-label="Góc α"
               max={360}
               step={1}
-              value={angleDeg}
-              onChange={(e) => setAngleDeg(Number(e.target.value))}
+              value={Math.max(0, Math.min(360, ((angleDeg % 360) + 360) % 360 === 0 && angleDeg === 360 ? 360 : ((angleDeg % 360) + 360) % 360))}
+              onChange={(e) => selectDegree(Number(e.target.value))}
               className="w-full accent-[var(--accent)] cursor-pointer"
             />
             <div className="flex flex-wrap gap-1 justify-center">
-              {[0, 30, 45, 60, 90, 120, 135, 150, 180, 270].map((g) => (
-                <button
-                  key={g}
-                  type="button"
-                  onClick={() => setAngleDeg(g)}
-                  className={`rounded px-2 py-0.5 font-mono text-xs cursor-pointer ${
-                    angleDeg === g
-                      ? 'bg-[var(--accent)] text-slate-950 font-bold'
-                      : 'border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                  }`}
-                >
-                  {g}°
-                </button>
-              ))}
+              {BUTTON_ANGLES.map((g) => {
+                const radLbl = g === 360 ? '2π' : getExactTrigDisplay(g).radLabel;
+                return (
+                  <button
+                    key={g}
+                    type="button"
+                    onClick={() => selectDegree(g)}
+                    className={`flex flex-col items-center leading-tight rounded-md px-2 py-1 font-mono text-[10px] cursor-pointer ${
+                      angleDeg === g
+                        ? 'bg-[var(--accent)] text-white font-bold'
+                        : 'border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    <span>{g}°</span>
+                    <span className={angleDeg === g ? 'opacity-90' : 'text-sky-600 font-semibold'}>
+                      {radLbl}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>
