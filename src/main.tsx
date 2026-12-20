@@ -11,3 +11,4 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
 import './responsive.css';
 
 import './drawing.css';
+import './classroom.css';

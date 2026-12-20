@@ -17,6 +17,8 @@ import {
 import { lessons } from '../lessons';
 import { EquationScratchpad } from './EquationScratchpad';
 import { MathText } from './MathText';
+import { OwnSolution } from './OwnSolution';
+import type { OwnStep } from '../board';
 
 interface Props {
   number: number;
@@ -27,6 +29,8 @@ interface Props {
   load: (i: number) => void;
   opened: number[];
   open: (v: number[]) => void;
+  steps: OwnStep[];
+  setSteps: (steps: OwnStep[]) => void;
   close: () => void;
   geometry: boolean;
   drawing: boolean;
@@ -42,6 +46,8 @@ export function LessonPanel({
   load,
   opened,
   open,
+  steps,
+  setSteps,
   close,
   geometry,
   drawing,
@@ -168,6 +174,8 @@ export function LessonPanel({
               )}
             </div>
             {custom ? (
+              <>
+                <OwnSolution key={text} steps={steps} change={setSteps} opened={opened} open={open} />
               <div className="steps">
                 <h2>
                   <Lightbulb />
@@ -179,12 +187,13 @@ export function LessonPanel({
                 </p>
                 <p>Ví dụ “Cho hình chóp S.ABCD, SA ⊥ đáy. M là trung điểm SC, nối AM.”</p>
                 <p>
-                  Hình minh họa theo mẫu, không theo số đo nhập tay. Lời giải từng bước chỉ có cho bài mẫu.
+                  Hình minh họa theo mẫu, không theo số đo nhập tay. Lời giải của đề riêng do bạn soạn ở trên.
                 </p>
                 <button className="link" onClick={() => switchLesson(number)}>
                   <ChevronLeft /> Quay lại bài mẫu
                 </button>
               </div>
+              </>
             ) : (
               <>
                 <div className="steps">

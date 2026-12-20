@@ -27,6 +27,15 @@
 
 P bật bút, L bật laser, C xóa mực tạm, F trình chiếu, Esc thoát, Ctrl+Z/Y hoàn tác và làm lại trên cả hai bảng. Delete xóa hoặc ẩn đoạn đang chọn. Mở nút dấu hỏi để xem lại.
 
+## Công cụ dạy học
+
+- **Dãy số**: cấp số cộng, cấp số nhân, dãy theo công thức và dãy truy hồi. Có biểu đồ, bảng uₙ và Sₙ, lời giải thay số mở từng bước, tìm vị trí của một số hạng. Nhập được `1/2` và `0,5`.
+- **Thống kê**: sửa bảng tần số hoặc dán số liệu thô để ghép nhóm. Tính số trung bình, trung vị, tứ phân vị, mốt theo công thức SGK và hiện từng bước thay số.
+- **Phiếu bài**: sinh câu trắc nghiệm theo tám chủ đề, trộn tối đa bốn mã đề, in hoặc lưu PDF kèm đáp án. Nên đọc lại phiếu trước khi phát.
+- **Bài của tôi**: lưu đề, hình và lời giải tự soạn. Tải bản sao lưu để chuyển máy. Danh sách lớp nằm trong bản sao lưu, không gửi lên máy chủ.
+- **Công cụ lớp** (phím T): đồng hồ đếm ngược, gọi tên ngẫu nhiên không lặp, chia nhóm.
+- Khi trình chiếu hình 3D, dùng phím ← → để lùi hoặc mở bước giải.
+
 ## Phát triển và kiểm tra
 
 Dùng Node.js 24 và npm. Cài thư viện bằng `npm ci`. Chạy `npm run dev` rồi mở [bảng dạy](http://127.0.0.1:5174/). Dữ liệu người dùng chỉ nằm trong trình duyệt.

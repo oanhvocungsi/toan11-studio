@@ -152,7 +152,7 @@ try {
   await title('Làm lại nét vẽ');
   await drag(460, 450);
   await nav(2);
-  await click('90°');
+  await p.locator('.trig-studio').getByRole('button', { name: /^90°/ }).first().click();
   assert.match(await find('.trig-studio').innerText(), /KXĐ/);
   await click('sin(x) = m');
   await find('.trig-studio .katex').waitFor();
@@ -170,12 +170,12 @@ try {
   await click('Mở trong Đồ thị');
   assert.equal(await expr.inputValue(), 'sin(x)/x');
   note('Bảng vẽ, hoàn tác và làm lại, nghiệm lượng giác, nhập lỗi, tiệm cận, tiếp tuyến, chuyển hàm số');
-  await nav(4);
+  await nav(6);
   assert(await find('.exercise .primary').isDisabled());
   await find('.choices button').nth(1).click();
   await click('Kiểm tra');
   await p.reload();
-  await nav(4);
+  await nav(6);
   assert.match(await find('.exercise').innerText(), /Chính xác/);
   for (let i = 0; i < 8; i++) {
     await find('.topics button').nth(i).click();

@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "offline": "node offline.mjs",
-    "qa": "node qa/views.mjs && node qa/flows.mjs && node qa/drawing.mjs && node qa/space.mjs"
+    "qa": "node qa/views.mjs && node qa/flows.mjs && node qa/drawing.mjs && node qa/space.mjs && node qa/classroom.mjs"
   },
   "keywords": [],
   "author": "",

@@ -1,12 +1,18 @@
 import { Suspense, lazy, useEffect, useRef, useState, type CSSProperties } from 'react';
 import {
   Box,
+  ChartColumn,
   ChartSpline,
+  ChevronLeft,
+  ChevronRight,
   CircleHelp,
   ClipboardCheck,
   Compass,
   Eraser,
+  FileStack,
+  FolderOpen,
   Fullscreen,
+  ListOrdered,
   Moon,
   MousePointer2,
   PanelRightOpen,
@@ -15,6 +21,7 @@ import {
   Presentation,
   ScanLine,
   Sun,
+  Timer,
   X,
 } from 'lucide-react';
 import { AnnotationOverlay, type OverlayTool } from './components/AnnotationOverlay';
@@ -22,9 +29,13 @@ import { GeometryViewport3D } from './components/GeometryViewport3D';
 import { LessonPanel } from './components/LessonPanel';
 import { SketchPad2D } from './components/SketchPad2D';
 import { Practice } from './components/Practice';
+import { ClassTools } from './components/ClassTools';
+import { LessonShelf } from './components/LessonShelf';
+import { MathText } from './components/MathText';
+import type { Board } from './board';
 import { readProblem } from './geometry/construction';
 import { parseGeometryProblem } from './geometry/problemParser';
-import type { BoardTheme, ConstructionItem } from './geometry/types';
+import type { BoardTheme } from './geometry/types';
 import { lessons } from './lessons';
 import { useSaved } from './storage';
 
@@ -32,15 +43,22 @@ const Trig = lazy(() => import('./components/TrigStudio').then((m) => ({ default
 const Graph = lazy(() =>
   import('./components/LimitGraphStudio').then((m) => ({ default: m.LimitGraphStudio }))
 );
+const Sequences = lazy(() =>
+  import('./components/SequenceStudio').then((m) => ({ default: m.SequenceStudio }))
+);
+const Stats = lazy(() => import('./components/StatsStudio').then((m) => ({ default: m.StatsStudio })));
+const Sheets = lazy(() => import('./components/Worksheet').then((m) => ({ default: m.Worksheet })));
 const tabs = [
   ['geo', 'Hình học 3D', 'Hình 3D', Box],
   ['draw', 'Bảng vẽ', 'Bảng vẽ', PencilRuler],
   ['trig', 'Lượng giác', 'Lượng giác', Compass],
   ['graph', 'Đồ thị', 'Đồ thị', ChartSpline],
+  ['seq', 'Dãy số', 'Dãy số', ListOrdered],
+  ['stats', 'Thống kê', 'Thống kê', ChartColumn],
   ['quiz', 'Luyện tập', 'Luyện tập', ClipboardCheck],
+  ['paper', 'Phiếu bài', 'Phiếu bài', FileStack],
 ] as const;
 type Tab = (typeof tabs)[number][0];
-type Board = { number: number; text: string; items: ConstructionItem[] };
 function sample(number: number): Board {
   const text = lessons[number].problem;
   const items = parseGeometryProblem(text).constructions;
@@ -75,10 +93,25 @@ export default function App() {
   const [focus, present] = useState(false);
   const [expr, sendExpr] = useState<{ text: string }>();
   const [visited, visit] = useState<Set<Tab>>(new Set(['geo']));
+  const [tools, showTools] = useState(false);
   const help = useRef<HTMLDialogElement>(null);
+  const shelf = useRef<HTMLDialogElement>(null);
   const workspace = useRef<HTMLElement>(null);
-  const shown = panel && !focus && tab !== 'quiz';
+  const shown = panel && !focus && tab !== 'quiz' && tab !== 'paper';
   const lesson = lessons[board.number];
+  // Bài mẫu dùng lời giải có sẵn, đề riêng dùng lời giải giáo viên tự soạn.
+  const solution: { body: string; focus?: string }[] =
+    board.text.trim() === lesson.problem
+      ? lesson.steps.map(([title, body, focus]) => ({ body: '**' + title + '.** ' + body, focus }))
+      : (board.steps ?? []);
+  const current = solution[opened.at(-1) ?? -1];
+  function advance(by: 1 | -1) {
+    if (by < 0) open(opened.slice(0, -1));
+    else {
+      const next = solution.findIndex((_, i) => !opened.includes(i));
+      if (next >= 0) open([...opened, next]);
+    }
+  }
   function reset() {
     activate('none');
     open([]);
@@ -97,17 +130,21 @@ export default function App() {
     commit(sample(index));
     if (tab === 'draw') navigate('geo');
   }
+  // Hoàn tác nét dựng không được làm mất lời giải vừa gõ cho cùng một đề.
+  function keepSteps(next: Board): Board {
+    return next.text === board.text ? { ...next, steps: board.steps } : next;
+  }
   function undo() {
     if (!past.length) return;
     setFuture([...future, board]);
-    setBoard(past[past.length - 1]);
+    setBoard(keepSteps(past[past.length - 1]));
     setPast(past.slice(0, -1));
     reset();
   }
   function redo() {
     if (!future.length) return;
     setPast([...past, board]);
-    setBoard(future[future.length - 1]);
+    setBoard(keepSteps(future[future.length - 1]));
     setFuture(future.slice(0, -1));
     reset();
   }
@@ -124,6 +161,7 @@ export default function App() {
         number: lessons.findIndex((l) => l.solid === parsed.solidId),
         text: board.text,
         items: parsed.constructions,
+        steps: board.steps,
       });
       say(
         'Đã nhận diện · ' +
@@ -180,6 +218,11 @@ export default function App() {
         const next = key === 'p' ? 'pen' : 'laser';
         activate(tool === next ? 'none' : next);
       }
+      if (tab === 'geo' && focus && (key === 'arrowright' || key === 'arrowleft')) {
+        e.preventDefault();
+        advance(key === 'arrowright' ? 1 : -1);
+      }
+      if (key === 't') showTools((v) => !v);
       if (key === 'c') erase((n) => n + 1);
       if (key === 'f') void show();
       if (key === 'escape') {
@@ -273,6 +316,12 @@ export default function App() {
           ))}
         </nav>
         <div className="utilities">
+          <button title="Bài của tôi" onClick={() => shelf.current?.showModal()}>
+            <FolderOpen />
+          </button>
+          <button title="Công cụ lớp (T)" aria-pressed={tools} onClick={() => showTools(!tools)}>
+            <Timer />
+          </button>
           <button title="Hướng dẫn và phím tắt" onClick={() => help.current?.showModal()}>
             <CircleHelp />
           </button>
@@ -304,9 +353,7 @@ export default function App() {
                 change={(items) => commit({ ...board, items })}
                 undo={past.length ? undo : undefined}
                 redo={future.length ? redo : undefined}
-                highlight={
-                  board.text.trim() === lesson.problem ? lesson.steps[opened.at(-1) ?? -1]?.[2] : undefined
-                }
+                highlight={current?.focus}
                 dark={dark}
                 color={color}
                 annotating={tool !== 'none'}
@@ -323,10 +370,30 @@ export default function App() {
               />
             </div>
           )}
+          {tab === 'geo' && focus && (
+            <div className="presenter">
+              <button title="Bước trước (←)" disabled={!opened.length} onClick={() => advance(-1)}>
+                <ChevronLeft />
+              </button>
+              <div aria-live="polite">
+                <MathText text={current?.body ?? board.text} />
+              </div>
+              <span>
+                {opened.length} / {solution.length} bước
+              </span>
+              <button
+                title="Bước tiếp (→)"
+                disabled={opened.length >= solution.length}
+                onClick={() => advance(1)}
+              >
+                <ChevronRight />
+              </button>
+            </div>
+          )}
           {tab !== 'geo' && (
             <div className="other-tools">
               {palette}
-              {tab !== 'quiz' && panelButton}
+              {tab !== 'quiz' && tab !== 'paper' && panelButton}
             </div>
           )}
           {visited.has('draw') && (
@@ -351,6 +418,27 @@ export default function App() {
             <div hidden={tab !== 'graph'} className="surface">
               <Suspense fallback={fallback}>
                 <Graph theme={theme} externalExpr={expr} />
+              </Suspense>
+            </div>
+          )}
+          {visited.has('seq') && (
+            <div hidden={tab !== 'seq'} className="surface">
+              <Suspense fallback={fallback}>
+                <Sequences />
+              </Suspense>
+            </div>
+          )}
+          {visited.has('stats') && (
+            <div hidden={tab !== 'stats'} className="surface">
+              <Suspense fallback={fallback}>
+                <Stats />
+              </Suspense>
+            </div>
+          )}
+          {visited.has('paper') && (
+            <div hidden={tab !== 'paper'} className="surface">
+              <Suspense fallback={fallback}>
+                <Sheets />
               </Suspense>
             </div>
           )}
@@ -405,6 +493,8 @@ export default function App() {
               load={load}
               opened={opened}
               open={open}
+              steps={board.steps ?? []}
+              setSteps={(steps) => setBoard({ ...board, steps })}
               close={() => toggle(false)}
               geometry={tab === 'geo'}
               drawing={tab === 'draw'}
@@ -417,6 +507,16 @@ export default function App() {
         )}
       </main>
       {!saved && <div role="alert">Chưa thể lưu hình trên thiết bị này.</div>}
+      <ClassTools open={tools} close={() => showTools(false)} show={() => showTools(true)} />
+      <LessonShelf
+        dialog={shelf}
+        board={board}
+        load={(next) => {
+          reset();
+          commit(next);
+          navigate('geo');
+        }}
+      />
       <dialog className="modal" ref={help} aria-label="Hướng dẫn">
         <div className="heading">
           <h2>Hướng dẫn đứng lớp</h2>
@@ -438,6 +538,10 @@ export default function App() {
           hoặc xoay hình. Chọn Đề 3D để nhập đề và chuyển sang mô hình.
         </p>
         <p>
+          Với đề riêng, bấm “Thêm bước giải” dưới đề bài để soạn lời giải, rồi lưu trong “Bài của tôi”. Thẻ
+          Phiếu bài tạo câu hỏi trắc nghiệm theo chủ đề, trộn mã đề và in kèm đáp án.
+        </p>
+        <p>
           Hình dựng, ghi chú, bảng vẽ và kết quả luyện tập lưu trong trình duyệt này. Mực chú thích tạm thời
           chỉ dùng trên màn hình hiện tại.
         </p>
@@ -447,6 +551,8 @@ export default function App() {
           C: 'Xóa mực chú thích',
           'Ctrl + Z / Y': 'Hoàn tác / Làm lại trên hình 3D và bảng vẽ',
           F: 'Trình chiếu',
+          '← / →': 'Lùi / mở bước giải khi trình chiếu hình 3D',
+          T: 'Đồng hồ, gọi tên, chia nhóm',
           Esc: 'Thoát công cụ hoặc trình chiếu',
         }).map(([k, v]) => (
           <div key={k} className="heading shortcut">
